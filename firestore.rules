@@ -1,7 +1,36 @@
+/**
+ * @fileoverview Firestore Security Rules for the AnimeList app.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Each user can only
+ * read and write their own profile data and content items.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/content/{contentId}: Stores individual content items for a user.
+ *
+ * Key Security Decisions:
+ * - Users can only list content items under their own user ID.
+ * - Users can only create their user profile.
+ *
+ * Denormalization for Authorization:
+ * - The `ContentItem` entity contains a `userId` field, which is used to
+ *   enforce ownership. This avoids the need for complex queries or joins
+ *   to determine ownership.
+ */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /**
+     * @description Protects the user profile collection.
+     * @path /users/{userId}
+     * @allow (create) User with UID 'user123' can create their profile with id 'user123'.
+     * @deny (create) User with UID 'user456' cannot create a profile with id 'user123'.
+     * @allow (get) User with UID 'user123' can read their profile with id 'user123'.
+     * @deny (get) User with UID 'user456' cannot read the profile with id 'user123'.
+     * @principle Enforces document ownership for writes.
+     */
     match /users/{userId} {
       function isSignedIn() {
         return request.auth != null;
@@ -11,19 +40,23 @@ service cloud.firestore {
         return request.auth.uid == userId;
       }
 
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && resource.data.id == userId;
+      allow delete: if false;
     }
 
-
-    match /users/{userId}/lists/{listId} {
+    /**
+     * @description Protects the content subcollection for each user.
+     * @path /users/{userId}/content/{contentId}
+     * @allow (create) User with UID 'user123' can create content under /users/user123/content.
+     * @deny (create) User with UID 'user456' cannot create content under /users/user123/content.
+     * @allow (get) User with UID 'user123' can read content with id 'content1' under /users/user123/content.
+     * @deny (get) User with UID 'user456' cannot read content with id 'content1' under /users/user123/content.
+     * @principle Enforces document ownership for writes.
+     */
+    match /users/{userId}/content/{contentId} {
       function isSignedIn() {
         return request.auth != null;
       }
@@ -36,32 +69,11 @@ service cloud.firestore {
         return isOwner(userId) && resource != null;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
-    }
-
-
-    match /users/{userId}/lists/{listId}/mediaItems/{mediaItemId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isExistingOwner(userId);
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId);
     }
   }
 }

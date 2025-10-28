@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { collection, doc, query, where } from "firebase/firestore";
+import { collection, doc, query } from "firebase/firestore";
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { Header } from "@/components/header";
 import { ContentTabs } from "@/components/content-tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -23,7 +23,7 @@ export default function Home() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
 
-  const contentCollectionRef = useMemo(() => {
+  const contentCollectionRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return collection(firestore, `users/${user.uid}/content`);
   }, [user, firestore]);
@@ -45,7 +45,7 @@ export default function Home() {
   }
 
 
-  const handleAddItem = async (newItemData: Omit<ContentItem, "id" | "userId">) => {
+  const handleAddItem = (newItemData: Omit<ContentItem, "id" | "userId">) => {
     if (!contentCollectionRef) return;
     const newDocRef = doc(contentCollectionRef);
     const newItem: ContentItem = {
@@ -56,25 +56,25 @@ export default function Home() {
       imageHint: newItemData.imageHint || "custom entry",
     };
 
-    try {
-        await setDoc(newDocRef, newItem);
-        toast({
-            title: "Item Added",
-            description: `${newItem.title} has been added to your list.`,
+    toast({
+        title: "Item Added",
+        description: `${newItem.title} has been added to your list.`,
+    });
+
+    setDoc(newDocRef, newItem)
+        .catch((e: any) => {
+            const contextualError = new FirestorePermissionError({
+                operation: 'create',
+                path: newDocRef.path,
+                requestResourceData: newItem
+            })
+            errorEmitter.emit('permission-error', contextualError);
         });
-    } catch (e: any) {
-        const contextualError = new FirestorePermissionError({
-            operation: 'create',
-            path: newDocRef.path,
-            requestResourceData: newItem
-        })
-        errorEmitter.emit('permission-error', contextualError);
-    }
   };
 
   const handleUpdateItem = (updatedItem: ContentItem) => {
-    if (!contentCollectionRef) return;
-    const docRef = doc(contentCollectionRef, updatedItem.id);
+    if (!firestore || !user) return;
+    const docRef = doc(firestore, `users/${user.uid}/content`, updatedItem.id);
     updateDocumentNonBlocking(docRef, updatedItem);
     toast({
       title: "Item Updated",
@@ -84,9 +84,9 @@ export default function Home() {
 
   const handleRemoveItem = (itemId: string) => {
     const itemToRemove = items?.find((i) => i.id === itemId);
-    if (!itemToRemove || !contentCollectionRef) return;
+    if (!itemToRemove || !firestore || !user) return;
 
-    const docRef = doc(contentCollectionRef, itemId);
+    const docRef = doc(firestore, `users/${user.uid}/content`, itemId);
     deleteDocumentNonBlocking(docRef);
 
     toast({

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, ChangeEvent } from "react";
@@ -99,19 +100,24 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
     defaultValues: isEditMode
       ? {
           ...itemToEdit,
-          rating: itemToEdit.rating ?? undefined,
-          currentSeason: itemToEdit.currentSeason ?? undefined,
-          totalEpisodes: itemToEdit.totalEpisodes ?? undefined,
-          watchedEpisodes: itemToEdit.watchedEpisodes ?? undefined,
-          totalChapters: itemToEdit.totalChapters ?? undefined,
-          readChapters: itemToEdit.readChapters ?? undefined,
+          rating: itemToEdit.rating ?? '',
+          currentSeason: itemToEdit.currentSeason ?? '',
+          totalEpisodes: itemToEdit.totalEpisodes ?? '',
+          watchedEpisodes: itemToEdit.watchedEpisodes ?? '',
+          totalChapters: itemToEdit.totalChapters ?? '',
+          readChapters: itemToEdit.readChapters ?? '',
         }
       : {
           title: "",
           type: "movie",
           status: "To Watch",
           imageUrl: "",
-          rating: undefined,
+          rating: '',
+          currentSeason: '',
+          totalEpisodes: '',
+          watchedEpisodes: '',
+          totalChapters: '',
+          readChapters: '',
         },
   });
 

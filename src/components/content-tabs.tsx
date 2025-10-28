@@ -7,6 +7,7 @@ import { contentStatuses, contentTypes } from "@/lib/types";
 import { Frown, Search } from "lucide-react";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { useMemo } from "react";
 
 interface ContentTabsProps {
   items: ContentItem[];
@@ -20,15 +21,30 @@ interface ContentTabsProps {
 }
 
 export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, searchTerm, setSearchTerm, filterType, setFilterType }: ContentTabsProps) {
-  const defaultTab = items.some(item => item.status === 'Watching') ? 'Watching' : 'To Watch';
+  const defaultTab = useMemo(() => {
+    const watchingItems = items.some(item => item.status === 'Watching' && (filterType === 'all' || item.type === filterType));
+    if (watchingItems) return 'Watching';
+
+    const toWatchItems = items.some(item => item.status === 'To Watch' && (filterType === 'all' || item.type === filterType));
+    if (toWatchItems) return 'To Watch';
+    
+    // Fallback to first available status with items
+    for (const status of contentStatuses) {
+        if (items.some(item => item.status === status && (filterType === 'all' || item.type === filterType))) {
+            return status;
+        }
+    }
+    
+    return 'To Watch';
+  }, [items, filterType]);
   
   const getVisibleItems = (status: ContentStatus) => {
     return items.filter(item => item.status === status);
   }
 
   return (
-    <div className="container py-6">
-       <div className="flex gap-4 mb-4">
+    <div className="container py-4 md:py-6">
+       <div className="flex flex-col sm:flex-row gap-4 mb-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
@@ -39,7 +55,7 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
             />
           </div>
           <Select value={filterType} onValueChange={(value) => setFilterType(value as ContentType | 'all')}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-full sm:w-[180px]">
                   <SelectValue placeholder="Filter by type" />
               </SelectTrigger>
               <SelectContent>
@@ -51,7 +67,7 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
           </Select>
       </div>
 
-      <Tabs defaultValue={defaultTab} className="w-full">
+      <Tabs defaultValue={defaultTab} value={defaultTab} className="w-full">
         <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5 h-auto">
           {contentStatuses.map((status) => (
             <TabsTrigger key={status} value={status}>
@@ -62,9 +78,9 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
         {contentStatuses.map((status) => {
           const filteredItems = getVisibleItems(status);
           return (
-            <TabsContent key={status} value={status}>
+            <TabsContent key={status} value={status} className="mt-4">
               {filteredItems.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
                   {filteredItems.map((item) => (
                     <ContentCard
                       key={item.id}
@@ -76,12 +92,12 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 py-24 text-center">
+                <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 py-24 text-center mt-4">
                     <Frown className="h-16 w-16 text-muted-foreground/50 mb-4" />
                     <h3 className="text-xl font-headline font-semibold text-muted-foreground">Nothing here... yet!</h3>
-                    <p className="text-muted-foreground mt-2">
+                    <p className="text-muted-foreground mt-2 max-w-sm mx-auto">
                       {searchTerm || filterType !== 'all' 
-                        ? "No items match your current filter."
+                        ? "No items match your current search or filter."
                         : "Add something to this list to see it here."
                       }
                     </p>

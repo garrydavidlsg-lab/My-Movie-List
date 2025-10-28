@@ -225,7 +225,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
         }
     }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-[480px]">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="font-headline">
             {isEditMode ? "Edit Item" : "Add a New Item"}
@@ -236,7 +236,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
-            <ScrollArea className="h-[60vh] pr-6">
+            <ScrollArea className="h-[65vh] sm:h-[60vh] pr-6">
             <div className="space-y-4">
               <FormField
                 control={form.control}
@@ -251,7 +251,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                  <FormField
                   control={form.control}
                   name="type"
@@ -309,7 +309,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
               </div>
 
               {(contentType === "series" || contentType === "anime") && (
-                 <div className="grid grid-cols-3 gap-4">
+                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
                       control={form.control}
                       name="currentSeason"

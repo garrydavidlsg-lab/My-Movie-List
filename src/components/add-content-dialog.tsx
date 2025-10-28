@@ -78,7 +78,7 @@ const formSchema = z
 type FormValues = z.infer<typeof formSchema>;
 
 interface AddContentDialogProps {
-  onSave: (data: Omit<ContentItem, "id"> | ContentItem) => void;
+  onSave: (data: Omit<ContentItem, "id" | "userId">) => void;
   itemToEdit?: ContentItem;
   triggerButton: "newItem" | "edit";
 }
@@ -156,9 +156,9 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
   }, [open, isCapturing, toast]);
 
   function onSubmit(data: FormValues) {
-    const saveData: Omit<ContentItem, "id" | "imageHint"> & { id?: string } = { ...data, imageUrl: imagePreviewUrl || data.imageUrl };
+    const saveData = { ...data, imageUrl: imagePreviewUrl || data.imageUrl };
     const finalData = isEditMode ? { ...itemToEdit, ...saveData } : saveData;
-    onSave(finalData as ContentItem);
+    onSave(finalData as Omit<ContentItem, "id" | "userId">);
     setOpen(false);
     if (!isEditMode) {
       form.reset();

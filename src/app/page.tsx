@@ -1,36 +1,81 @@
 "use client";
 
-import { useState } from "react";
-import { initialContent } from "@/lib/data";
-import type { ContentItem, ContentType } from "@/lib/types";
+import { useState, useMemo } from "react";
+import { collection, doc, query, where } from "firebase/firestore";
+import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { Header } from "@/components/header";
 import { ContentTabs } from "@/components/content-tabs";
 import { useToast } from "@/hooks/use-toast";
+import type { ContentItem, ContentType } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import { setDoc } from "firebase/firestore";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
+import { FullPageSpinner } from "@/components/full-page-spinner";
 
 export default function Home() {
-  const [items, setItems] = useState<ContentItem[]>(initialContent);
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<ContentType | 'all'>('all');
+  const router = useRouter();
 
-  const handleAddItem = (newItemData: Omit<ContentItem, "id">) => {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+
+  const contentCollectionRef = useMemo(() => {
+    if (!user || !firestore) return null;
+    return collection(firestore, `users/${user.uid}/content`);
+  }, [user, firestore]);
+
+  const contentQuery = useMemoFirebase(() => {
+    if (!contentCollectionRef) return null;
+    return query(contentCollectionRef);
+  }, [contentCollectionRef]);
+
+  const { data: items, isLoading: isItemsLoading } = useCollection<ContentItem>(contentQuery);
+
+  if (isUserLoading || isItemsLoading) {
+    return <FullPageSpinner />;
+  }
+
+  if (!user) {
+    router.replace("/login");
+    return <FullPageSpinner />;
+  }
+
+
+  const handleAddItem = async (newItemData: Omit<ContentItem, "id" | "userId">) => {
+    if (!contentCollectionRef) return;
+    const newDocRef = doc(contentCollectionRef);
     const newItem: ContentItem = {
-      id: Date.now().toString(),
+      id: newDocRef.id,
+      userId: user.uid,
       ...newItemData,
       imageUrl: newItemData.imageUrl || `https://picsum.photos/seed/${Date.now()}/500/750`,
       imageHint: newItemData.imageHint || "custom entry",
     };
-    setItems((prev) => [newItem, ...prev]);
-    toast({
-      title: "Item Added",
-      description: `${newItem.title} has been added to your list.`,
-    });
+
+    try {
+        await setDoc(newDocRef, newItem);
+        toast({
+            title: "Item Added",
+            description: `${newItem.title} has been added to your list.`,
+        });
+    } catch (e: any) {
+        const contextualError = new FirestorePermissionError({
+            operation: 'create',
+            path: newDocRef.path,
+            requestResourceData: newItem
+        })
+        errorEmitter.emit('permission-error', contextualError);
+    }
   };
 
   const handleUpdateItem = (updatedItem: ContentItem) => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === updatedItem.id ? updatedItem : item))
-    );
+    if (!contentCollectionRef) return;
+    const docRef = doc(contentCollectionRef, updatedItem.id);
+    updateDocumentNonBlocking(docRef, updatedItem);
     toast({
       title: "Item Updated",
       description: `${updatedItem.title} has been updated.`,
@@ -38,18 +83,20 @@ export default function Home() {
   };
 
   const handleRemoveItem = (itemId: string) => {
-    const itemToRemove = items.find((i) => i.id === itemId);
-    setItems((prev) => prev.filter((item) => item.id !== itemId));
-    if (itemToRemove) {
-      toast({
-        title: "Item Removed",
-        description: `${itemToRemove.title} has been removed from your list.`,
-        variant: "destructive",
-      });
-    }
+    const itemToRemove = items?.find((i) => i.id === itemId);
+    if (!itemToRemove || !contentCollectionRef) return;
+
+    const docRef = doc(contentCollectionRef, itemId);
+    deleteDocumentNonBlocking(docRef);
+
+    toast({
+      title: "Item Removed",
+      description: `${itemToRemove.title} has been removed from your list.`,
+      variant: "destructive",
+    });
   };
 
-  const filteredItems = items
+  const filteredItems = (items || [])
     .filter(item => filterType === 'all' || item.type === filterType)
     .filter(item => item.title.toLowerCase().includes(searchTerm.toLowerCase()));
 

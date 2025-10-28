@@ -1,13 +1,23 @@
 "use client";
 
+import { LogOut } from "lucide-react";
+import { Button } from "./ui/button";
 import type { ContentItem } from "@/lib/types";
 import { AddContentDialog } from "@/components/add-content-dialog";
+import { useAuth, useUser } from "@/firebase";
 
 export function Header({
   onAddItem,
 }: {
-  onAddItem: (item: Omit<ContentItem, "id">) => void;
+  onAddItem: (item: Omit<ContentItem, "id" | "userId">) => void;
 }) {
+  const auth = useAuth();
+  const { user } = useUser();
+
+  const handleSignOut = () => {
+    auth?.signOut();
+  };
+
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center">
@@ -36,7 +46,14 @@ export function Header({
           </a>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
-          <AddContentDialog onSave={onAddItem} triggerButton="newItem" />
+          {user && (
+            <>
+              <AddContentDialog onSave={onAddItem} triggerButton="newItem" />
+              <Button variant="ghost" size="icon" onClick={handleSignOut} title="Sign Out">
+                <LogOut />
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>

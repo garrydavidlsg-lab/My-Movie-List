@@ -1,44 +1,8 @@
 {
   "entities": {
-    "UserList": {
+    "ContentItem": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "UserList",
-      "type": "object",
-      "description": "Represents a user's list of media items (movies, series, anime, manga).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the user list."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N UserList)"
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the list (e.g., 'Must Watch', 'Completed')."
-        },
-        "description": {
-          "type": "string",
-          "description": "Description of the list (optional)."
-        },
-        "mediaItemIds": {
-          "type": "array",
-          "description": "References to MediaItems. (Relationship: UserList 1:N MediaItem)",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "name"
-      ]
-    },
-    "MediaItem": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "MediaItem",
+      "title": "ContentItem",
       "type": "object",
       "description": "Represents a movie, series, anime, or manga item in a user's list.",
       "properties": {
@@ -46,13 +10,14 @@
           "type": "string",
           "description": "Unique identifier for the media item."
         },
-        "userListId": {
+        "userId": {
           "type": "string",
-          "description": "Reference to UserList. (Relationship: UserList 1:N MediaItem)"
+          "description": "The UID of the user who owns this item."
         },
         "type": {
           "type": "string",
-          "description": "Type of media (movie, series, anime, manga)."
+          "enum": ["movie", "series", "anime", "manga"],
+          "description": "Type of media."
         },
         "title": {
           "type": "string",
@@ -63,31 +28,43 @@
           "description": "URL of the image for the media item (optional).",
           "format": "uri"
         },
-        "episodeCount": {
-          "type": "number",
-          "description": "Number of episodes/chapters (if applicable)."
+        "imageHint": {
+            "type": "string",
+            "description": "Hint for AI image generation."
         },
-        "seasonCount": {
-          "type": "number",
-          "description": "Number of seasons (if applicable)."
+        "rating": {
+            "type": "number"
+        },
+        "totalEpisodes": {
+            "type": "number"
+        },
+        "watchedEpisodes": {
+            "type": "number"
+        },
+        "currentSeason": {
+            "type": "number"
+        },
+        "totalChapters": {
+            "type": "number"
+        },
+        "readChapters": {
+            "type": "number"
         },
         "status": {
           "type": "string",
+          "enum": ["Watching", "Completed", "On Hold", "Dropped", "To Watch"],
           "description": "Status of the media item (to watch, watching, completed)."
-        },
-        "notes": {
-          "type": "string",
-          "description": "Any notes on the media item (optional)."
         }
       },
       "required": [
         "id",
-        "userListId",
+        "userId",
         "type",
-        "title"
+        "title",
+        "status"
       ]
     },
-    "User": {
+    "UserProfile": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
@@ -95,29 +72,26 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the user."
-        },
-        "username": {
-          "type": "string",
-          "description": "Username of the user."
+          "description": "Unique identifier for the user (matches auth uid)."
         },
         "email": {
           "type": "string",
           "description": "Email address of the user.",
           "format": "email"
+        },
+        "displayName": {
+            "type": "string"
         }
       },
       "required": [
         "id",
-        "username",
         "email"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
@@ -125,64 +99,23 @@
       {
         "path": "/users/{userId}",
         "definition": {
-          "entityName": "User",
+          "entityName": "UserProfile",
           "schema": {
-            "$ref": "#/backend/entities/User"
+            "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores user profile information. Path-based ownership, enabling only the user to access their own profile.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
+          "description": "Stores user profile information."
         }
       },
       {
-        "path": "/users/{userId}/lists/{listId}",
+        "path": "/users/{userId}/content/{contentId}",
         "definition": {
-          "entityName": "UserList",
+          "entityName": "ContentItem",
           "schema": {
-            "$ref": "#/backend/entities/UserList"
+            "$ref": "#/backend/entities/ContentItem"
           },
-          "description": "Stores user lists of media items. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "listId",
-              "description": "The unique identifier of the user list."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/lists/{listId}/mediaItems/{mediaItemId}",
-        "definition": {
-          "entityName": "MediaItem",
-          "schema": {
-            "$ref": "#/backend/entities/MediaItem"
-          },
-          "description": "Stores media items within user lists. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "listId",
-              "description": "The unique identifier of the user list."
-            },
-            {
-              "name": "mediaItemId",
-              "description": "The unique identifier of the media item."
-            }
-          ]
+          "description": "Stores individual content items for a user."
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It employs denormalization to avoid hierarchical authorization dependencies, structural segregation for homogeneous security postures, and standardized access modeling.\n\n1.  **Authorization Independence:** The structure denormalizes the `userId` from the `User` document into both the `UserList` and `MediaItem` documents. This eliminates the need for security rules to perform `get()` operations on parent documents to determine access, enabling atomic operations and simplifying security rules.\n\n2.  **Clarity of Intent:** The structure uses explicit path-based ownership and naming conventions (e.g., `/users/{userId}/lists/{listId}/mediaItems/{mediaItemId}`).\n\n3.  **DBAC (No Custom Claims):** Authorization relies solely on `request.auth.uid` and the presence of the `userId` field in documents, eliminating the need for custom claims.\n\n4.  **QAPs (Rules are not Filters):** The structure supports secure `list` operations by ensuring that each collection only contains documents with the same security requirements.  For example, a user can only list mediaItems within their own userList.\n\n5.  **Invariants:** The structure supports the integrity of ownership by storing the `userId` in both `UserList` and `MediaItem` documents, ensuring that only the owner can modify or delete them."
+    ]
   }
 }

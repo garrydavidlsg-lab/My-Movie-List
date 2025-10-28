@@ -13,7 +13,7 @@ interface ContentTabsProps {
   items: ContentItem[];
   onUpdateItem: (item: ContentItem) => void;
   onRemoveItem: (id: string) => void;
-  onAddItem: (item: Omit<ContentItem, "id">) => void;
+  onAddItem: (item: Omit<ContentItem, "id" | "userId">) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   filterType: ContentType | 'all';
@@ -87,7 +87,6 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
                       item={item}
                       onUpdate={onUpdateItem}
                       onRemove={onRemoveItem}
-                      onSave={onUpdateItem}
                     />
                   ))}
                 </div>

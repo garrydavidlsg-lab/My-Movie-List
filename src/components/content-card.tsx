@@ -24,10 +24,9 @@ interface ContentCardProps {
   item: ContentItem;
   onUpdate: (item: ContentItem) => void;
   onRemove: (id: string) => void;
-  onSave: (item: ContentItem) => void;
 }
 
-export function ContentCard({ item, onUpdate, onRemove, onSave }: ContentCardProps) {
+export function ContentCard({ item, onUpdate, onRemove }: ContentCardProps) {
   const Icon = contentTypeIcons[item.type];
 
   const progress =
@@ -61,7 +60,7 @@ export function ContentCard({ item, onUpdate, onRemove, onSave }: ContentCardPro
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <AddContentDialog onSave={onSave} itemToEdit={item} triggerButton="edit" />
+                <AddContentDialog onSave={(data) => onUpdate({...item, ...data})} itemToEdit={item} triggerButton="edit" />
               <DropdownMenuItem
                 className="text-destructive"
                 onClick={() => onRemove(item.id)}
@@ -90,7 +89,7 @@ export function ContentCard({ item, onUpdate, onRemove, onSave }: ContentCardPro
                 <Icon className="h-5 w-5" />
             </div>
         </div>
-        {item.rating && (
+        {item.rating != null && (
           <div className="mt-1 flex items-center gap-1 text-sm text-amber-400">
             <Star className="h-4 w-4 fill-current" />
             <span>{item.rating.toFixed(1)}</span>
@@ -99,7 +98,7 @@ export function ContentCard({ item, onUpdate, onRemove, onSave }: ContentCardPro
       </CardContent>
       <CardFooter className="flex-col items-start gap-3 p-4 pt-0">
         {(item.type === "series" || item.type === "anime" || item.type === "manga") &&
-          (item.watchedEpisodes !== undefined || item.readChapters !== undefined) && (
+          (item.watchedEpisodes != null || item.readChapters != null) && (
             <div className="w-full">
               <div className="flex justify-between text-xs text-muted-foreground mb-1">
                 <span>
@@ -107,8 +106,8 @@ export function ContentCard({ item, onUpdate, onRemove, onSave }: ContentCardPro
                 </span>
                 <span>
                   {item.type === "manga"
-                    ? `${item.readChapters} / ${item.totalChapters || "∞"}`
-                    : `${item.watchedEpisodes} / ${item.totalEpisodes || "∞"}`}
+                    ? `${item.readChapters || 0} / ${item.totalChapters || "∞"}`
+                    : `${item.watchedEpisodes || 0} / ${item.totalEpisodes || "∞"}`}
                 </span>
               </div>
               <Progress value={progress} className="h-2" />

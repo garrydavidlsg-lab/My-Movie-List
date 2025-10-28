@@ -19,6 +19,7 @@ export const contentStatuses: ContentStatus[] = [
 
 export interface ContentItem {
   id: string;
+  userId: string;
   title: string;
   type: ContentType;
   status: ContentStatus;

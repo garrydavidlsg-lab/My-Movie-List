@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -72,7 +73,7 @@ export function ContentCard({ item, onUpdate, onRemove }: ContentCardProps) {
           </DropdownMenu>
         </div>
         <Image
-          src={item.imageUrl}
+          src={item.imageUrl || `https://picsum.photos/seed/${item.id}/500/750`}
           alt={`Cover for ${item.title}`}
           width={500}
           height={750}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { collection, doc, query } from "firebase/firestore";
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
@@ -35,18 +35,18 @@ export default function Home() {
 
   const { data: items, isLoading: isItemsLoading } = useCollection<ContentItem>(contentQuery);
 
-  if (isUserLoading || isItemsLoading) {
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.replace("/login");
+    }
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || isItemsLoading || !user) {
     return <FullPageSpinner />;
   }
-
-  if (!user) {
-    router.replace("/login");
-    return <FullPageSpinner />;
-  }
-
 
   const handleAddItem = (newItemData: Omit<ContentItem, "id" | "userId">) => {
-    if (!contentCollectionRef) return;
+    if (!contentCollectionRef || !user) return;
     const newDocRef = doc(contentCollectionRef);
     const newItem: ContentItem = {
       id: newDocRef.id,

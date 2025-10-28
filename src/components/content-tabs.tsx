@@ -7,7 +7,7 @@ import { contentStatuses, contentTypes } from "@/lib/types";
 import { Frown, Search } from "lucide-react";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 interface ContentTabsProps {
   items: ContentItem[];
@@ -21,22 +21,31 @@ interface ContentTabsProps {
 }
 
 export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, searchTerm, setSearchTerm, filterType, setFilterType }: ContentTabsProps) {
-  const defaultTab = useMemo(() => {
-    const watchingItems = items.some(item => item.status === 'Watching' && (filterType === 'all' || item.type === filterType));
-    if (watchingItems) return 'Watching';
+  const [activeTab, setActiveTab] = useState<ContentStatus>('Watching');
 
-    const toWatchItems = items.some(item => item.status === 'To Watch' && (filterType === 'all' || item.type === filterType));
-    if (toWatchItems) return 'To Watch';
-    
-    // Fallback to first available status with items
-    for (const status of contentStatuses) {
-        if (items.some(item => item.status === status && (filterType === 'all' || item.type === filterType))) {
-            return status;
+  useEffect(() => {
+    const getBestTab = () => {
+        const hasItemsInCurrentTab = items.some(item => item.status === activeTab);
+        if (hasItemsInCurrentTab) {
+            return activeTab;
         }
-    }
-    
-    return 'To Watch';
-  }, [items, filterType]);
+
+        const watchingItems = items.some(item => item.status === 'Watching');
+        if (watchingItems) return 'Watching';
+
+        const toWatchItems = items.some(item => item.status === 'To Watch');
+        if (toWatchItems) return 'To Watch';
+        
+        for (const status of contentStatuses) {
+            if (items.some(item => item.status === status)) {
+                return status;
+            }
+        }
+        
+        return 'To Watch';
+    };
+    setActiveTab(getBestTab());
+  }, [items, filterType, activeTab]);
   
   const getVisibleItems = (status: ContentStatus) => {
     return items.filter(item => item.status === status);
@@ -67,7 +76,7 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
           </Select>
       </div>
 
-      <Tabs defaultValue={defaultTab} value={defaultTab} className="w-full">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ContentStatus)} className="w-full">
         <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5 h-auto">
           {contentStatuses.map((status) => (
             <TabsTrigger key={status} value={status}>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { PlusCircle, FilePenLine, Camera, Repeat } from "lucide-react";
+import { PlusCircle, FilePenLine, Camera, Upload, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ import { ScrollArea } from "./ui/scroll-area";
 import { contentTypeIcons } from "./icons";
 import { DropdownMenuItem } from "./ui/dropdown-menu";
 import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 const formSchema = z
   .object({
@@ -87,9 +88,10 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
   const isEditMode = !!itemToEdit;
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [isCapturing, setIsCapturing] = useState(false);
-  const [capturedImage, setCapturedImage] = useState<string | null>(itemToEdit?.imageUrl || null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(itemToEdit?.imageUrl || null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
@@ -115,6 +117,14 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
 
   const contentType = form.watch("type");
 
+  const stopCameraStream = () => {
+    if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
+
   useEffect(() => {
     if (open && isCapturing) {
       const getCameraPermission = async () => {
@@ -135,23 +145,24 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
           });
         }
       };
-
       getCameraPermission();
-    } else if (videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((track) => track.stop());
-      videoRef.current.srcObject = null;
+    } else {
+      stopCameraStream();
+    }
+    
+    return () => {
+        stopCameraStream();
     }
   }, [open, isCapturing, toast]);
 
   function onSubmit(data: FormValues) {
-    const saveData: Omit<ContentItem, "id" | "imageHint"> & { id?: string } = { ...data, imageUrl: capturedImage || data.imageUrl };
+    const saveData: Omit<ContentItem, "id" | "imageHint"> & { id?: string } = { ...data, imageUrl: imagePreviewUrl || data.imageUrl };
     const finalData = isEditMode ? { ...itemToEdit, ...saveData } : saveData;
     onSave(finalData as ContentItem);
     setOpen(false);
     if (!isEditMode) {
       form.reset();
-      setCapturedImage(null);
+      setImagePreviewUrl(null);
     }
     setIsCapturing(false);
   }
@@ -166,12 +177,33 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
       if (context) {
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/png");
-        setCapturedImage(dataUrl);
+        setImagePreviewUrl(dataUrl);
         form.setValue("imageUrl", dataUrl);
         setIsCapturing(false);
       }
     }
   };
+  
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        setImagePreviewUrl(dataUrl);
+        form.setValue("imageUrl", dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleImageRemove = () => {
+    setImagePreviewUrl(null);
+    form.setValue("imageUrl", "");
+    if(fileInputRef.current) {
+        fileInputRef.current.value = "";
+    }
+  }
 
   const trigger = triggerButton === "newItem" ? (
       <Button>
@@ -367,43 +399,65 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
 
                 <FormItem>
                   <FormLabel>Image</FormLabel>
-                  <div className="space-y-2">
-                    {isCapturing ? (
-                       <div className="relative">
-                          <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
-                           {hasCameraPermission === false && (
-                              <div className="absolute inset-0 flex items-center justify-center">
-                                <Alert variant="destructive" className="w-auto">
-                                  <AlertTitle>Camera Access Required</AlertTitle>
-                                  <AlertDescription>
-                                    Please allow camera access to use this feature.
-                                  </AlertDescription>
-                                </Alert>
-                              </div>
-                            )}
-                       </div>
-                    ) : (
-                      capturedImage && (
-                        <img src={capturedImage} alt="Captured" className="w-full h-auto rounded-md" />
-                      )
-                    )}
-                    <div className="flex gap-2">
-                        {!isCapturing ? (
-                            <Button type="button" onClick={() => { setIsCapturing(true); setCapturedImage(null);}}>
-                                <Camera className="mr-2 h-4 w-4" /> {capturedImage ? 'Retake' : 'Open Camera'}
-                            </Button>
-                        ) : (
+                  <Tabs defaultValue="upload" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="upload" onClick={() => setIsCapturing(false)}><Upload className="mr-2 h-4 w-4"/>Upload</TabsTrigger>
+                        <TabsTrigger value="camera" onClick={() => setIsCapturing(true)}><Camera className="mr-2 h-4 w-4"/>Camera</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="upload">
+                        <div className="rounded-md border border-input p-4 space-y-4">
+                           {imagePreviewUrl && !isCapturing && (
+                            <div className="relative">
+                               <img src={imagePreviewUrl} alt="Preview" className="w-full h-auto rounded-md" />
+                               <Button type="button" size="icon" variant="destructive" className="absolute top-2 right-2 h-7 w-7" onClick={handleImageRemove}>
+                                    <Trash2 className="h-4 w-4"/>
+                               </Button>
+                            </div>
+                           )}
+                           <Input type="file" accept="image/*" onChange={handleFileChange} ref={fileInputRef} className="text-sm" />
+                        </div>
+                    </TabsContent>
+                    <TabsContent value="camera">
+                         <div className="relative rounded-md border border-input p-4 space-y-4">
+                          {isCapturing ? (
                             <>
+                              <div className="relative">
+                                  <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                                  {hasCameraPermission === false && (
+                                      <div className="absolute inset-0 flex items-center justify-center">
+                                        <Alert variant="destructive" className="w-auto">
+                                          <AlertTitle>Camera Access Required</AlertTitle>
+                                          <AlertDescription>
+                                            Please allow camera access.
+                                          </AlertDescription>
+                                        </Alert>
+                                      </div>
+                                    )}
+                              </div>
+                              <div className="flex gap-2 justify-end">
                                 <Button type="button" onClick={handleCapture} disabled={hasCameraPermission === false}>
                                     <Camera className="mr-2 h-4 w-4" /> Capture
                                 </Button>
                                 <Button type="button" variant="outline" onClick={() => setIsCapturing(false)}>
                                     Cancel
                                 </Button>
+                              </div>
                             </>
-                        )}
-                    </div>
-                  </div>
+                          ) : imagePreviewUrl ? (
+                             <div className="relative">
+                               <img src={imagePreviewUrl} alt="Captured" className="w-full h-auto rounded-md" />
+                                <Button type="button" size="icon" variant="destructive" className="absolute top-2 right-2 h-7 w-7" onClick={handleImageRemove}>
+                                    <Trash2 className="h-4 w-4"/>
+                                </Button>
+                            </div>
+                          ) : (
+                            <div className="text-center text-sm text-muted-foreground py-8">
+                                Switch to camera to take a photo.
+                            </div>
+                          )}
+                        </div>
+                    </TabsContent>
+                  </Tabs>
                 </FormItem>
 
             </div>

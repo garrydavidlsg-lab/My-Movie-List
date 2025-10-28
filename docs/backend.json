@@ -129,7 +129,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles. Access is restricted to the user themselves.",
+          "description": "Stores user profile information. Path-based ownership, enabling only the user to access their own profile.",
           "params": [
             {
               "name": "userId",
@@ -139,40 +139,40 @@
         }
       },
       {
-        "path": "/users/{userId}/userLists/{userListId}",
+        "path": "/users/{userId}/lists/{listId}",
         "definition": {
           "entityName": "UserList",
           "schema": {
             "$ref": "#/backend/entities/UserList"
           },
-          "description": "Stores user lists. Each list belongs to a specific user. Includes denormalized 'userId' for authorization independence.",
+          "description": "Stores user lists of media items. Includes denormalized 'userId' for authorization independence.",
           "params": [
             {
               "name": "userId",
               "description": "The unique identifier of the user."
             },
             {
-              "name": "userListId",
+              "name": "listId",
               "description": "The unique identifier of the user list."
             }
           ]
         }
       },
       {
-        "path": "/users/{userId}/userLists/{userListId}/mediaItems/{mediaItemId}",
+        "path": "/users/{userId}/lists/{listId}/mediaItems/{mediaItemId}",
         "definition": {
           "entityName": "MediaItem",
           "schema": {
             "$ref": "#/backend/entities/MediaItem"
           },
-          "description": "Stores media items within a specific user list. Includes denormalized 'userId' and 'userListId' for authorization independence.",
+          "description": "Stores media items within user lists. Includes denormalized 'userId' for authorization independence.",
           "params": [
             {
               "name": "userId",
               "description": "The unique identifier of the user."
             },
             {
-              "name": "userListId",
+              "name": "listId",
               "description": "The unique identifier of the user list."
             },
             {
@@ -183,6 +183,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for managing user lists and media items. The primary goal is to ensure authorization independence, enabling robust security rules without relying on hierarchical `get()` calls. This is achieved through denormalization. The structure also facilitates secure `list` operations (QAPs) by segregating data based on ownership. \n\nThe structure consists of the following main collections:\n\n1.  `/users/{userId}`: Stores user profiles. Access is restricted to the user themselves.\n2.  `/users/{userId}/userLists/{userListId}`: Stores user lists. Each list belongs to a specific user, ensuring path-based ownership. Includes denormalized `userId` for authorization independence.\n3.  `/users/{userId}/userLists/{userListId}/mediaItems/{mediaItemId}`: Stores media items within a specific user list. Each media item belongs to a specific user list and user. Includes denormalized `userId` and `userListId` for authorization independence.\n\nThis structure achieves Authorization Independence by denormalizing the `userId` into the `userLists` and `mediaItems` collections. This eliminates the need for security rules to perform `get()` operations on parent documents to verify ownership. For example, when creating a `mediaItem`, the security rules can directly check if `request.auth.uid == resource.data.userId` and `request.resource.data.userListId` points to a `userList` owned by the same user. This also ensures that all documents in a collection have the same security requirements, simplifying rules.\n\nThis structure supports secure `list` operations (QAPs) because the data is segregated based on user ownership. Security rules can easily enforce that a user can only list `userLists` and `mediaItems` that belong to them based on the `userId` in the path and the denormalized `userId` field in the documents."
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It employs denormalization to avoid hierarchical authorization dependencies, structural segregation for homogeneous security postures, and standardized access modeling.\n\n1.  **Authorization Independence:** The structure denormalizes the `userId` from the `User` document into both the `UserList` and `MediaItem` documents. This eliminates the need for security rules to perform `get()` operations on parent documents to determine access, enabling atomic operations and simplifying security rules.\n\n2.  **Clarity of Intent:** The structure uses explicit path-based ownership and naming conventions (e.g., `/users/{userId}/lists/{listId}/mediaItems/{mediaItemId}`).\n\n3.  **DBAC (No Custom Claims):** Authorization relies solely on `request.auth.uid` and the presence of the `userId` field in documents, eliminating the need for custom claims.\n\n4.  **QAPs (Rules are not Filters):** The structure supports secure `list` operations by ensuring that each collection only contains documents with the same security requirements.  For example, a user can only list mediaItems within their own userList.\n\n5.  **Invariants:** The structure supports the integrity of ownership by storing the `userId` in both `UserList` and `MediaItem` documents, ensuring that only the owner can modify or delete them."
   }
 }

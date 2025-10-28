@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserList": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserList",
+      "type": "object",
+      "description": "Represents a user's list of media items (movies, series, anime, manga).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user list."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N UserList)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the list (e.g., 'Must Watch', 'Completed')."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the list (optional)."
+        },
+        "mediaItemIds": {
+          "type": "array",
+          "description": "References to MediaItems. (Relationship: UserList 1:N MediaItem)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name"
+      ]
+    },
+    "MediaItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "MediaItem",
+      "type": "object",
+      "description": "Represents a movie, series, anime, or manga item in a user's list.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the media item."
+        },
+        "userListId": {
+          "type": "string",
+          "description": "Reference to UserList. (Relationship: UserList 1:N MediaItem)"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of media (movie, series, anime, manga)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the media item."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL of the image for the media item (optional).",
+          "format": "uri"
+        },
+        "episodeCount": {
+          "type": "number",
+          "description": "Number of episodes/chapters (if applicable)."
+        },
+        "seasonCount": {
+          "type": "number",
+          "description": "Number of seasons (if applicable)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the media item (to watch, watching, completed)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Any notes on the media item (optional)."
+        }
+      },
+      "required": [
+        "id",
+        "userListId",
+        "type",
+        "title"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "username": {
+          "type": "string",
+          "description": "Username of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Access is restricted to the user themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userLists/{userListId}",
+        "definition": {
+          "entityName": "UserList",
+          "schema": {
+            "$ref": "#/backend/entities/UserList"
+          },
+          "description": "Stores user lists. Each list belongs to a specific user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "userListId",
+              "description": "The unique identifier of the user list."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userLists/{userListId}/mediaItems/{mediaItemId}",
+        "definition": {
+          "entityName": "MediaItem",
+          "schema": {
+            "$ref": "#/backend/entities/MediaItem"
+          },
+          "description": "Stores media items within a specific user list. Includes denormalized 'userId' and 'userListId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "userListId",
+              "description": "The unique identifier of the user list."
+            },
+            {
+              "name": "mediaItemId",
+              "description": "The unique identifier of the media item."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide a secure and scalable solution for managing user lists and media items. The primary goal is to ensure authorization independence, enabling robust security rules without relying on hierarchical `get()` calls. This is achieved through denormalization. The structure also facilitates secure `list` operations (QAPs) by segregating data based on ownership. \n\nThe structure consists of the following main collections:\n\n1.  `/users/{userId}`: Stores user profiles. Access is restricted to the user themselves.\n2.  `/users/{userId}/userLists/{userListId}`: Stores user lists. Each list belongs to a specific user, ensuring path-based ownership. Includes denormalized `userId` for authorization independence.\n3.  `/users/{userId}/userLists/{userListId}/mediaItems/{mediaItemId}`: Stores media items within a specific user list. Each media item belongs to a specific user list and user. Includes denormalized `userId` and `userListId` for authorization independence.\n\nThis structure achieves Authorization Independence by denormalizing the `userId` into the `userLists` and `mediaItems` collections. This eliminates the need for security rules to perform `get()` operations on parent documents to verify ownership. For example, when creating a `mediaItem`, the security rules can directly check if `request.auth.uid == resource.data.userId` and `request.resource.data.userListId` points to a `userList` owned by the same user. This also ensures that all documents in a collection have the same security requirements, simplifying rules.\n\nThis structure supports secure `list` operations (QAPs) because the data is segregated based on user ownership. Security rules can easily enforce that a user can only list `userLists` and `mediaItems` that belong to them based on the `userId` in the path and the denormalized `userId` field in the documents."
+  }
+}

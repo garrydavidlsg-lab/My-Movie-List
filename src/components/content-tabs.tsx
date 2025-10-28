@@ -7,7 +7,7 @@ import { contentStatuses, contentTypes } from "@/lib/types";
 import { Frown, Search } from "lucide-react";
 import { Input } from "./ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 
 interface ContentTabsProps {
   items: ContentItem[];
@@ -23,13 +23,16 @@ interface ContentTabsProps {
 export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, searchTerm, setSearchTerm, filterType, setFilterType }: ContentTabsProps) {
   const [activeTab, setActiveTab] = useState<ContentStatus>('Watching');
 
+  // This effect now only runs when the list of items or the type filter changes.
+  // It sets an intelligent default tab but does not interfere with user clicks.
   useEffect(() => {
     const getBestTab = () => {
+        // Prioritize keeping the current tab if it still has items
         const hasItemsInCurrentTab = items.some(item => item.status === activeTab);
         if (hasItemsInCurrentTab) {
             return activeTab;
         }
-
+        // Fallback logic
         const watchingItems = items.some(item => item.status === 'Watching');
         if (watchingItems) return 'Watching';
 
@@ -45,7 +48,8 @@ export function ContentTabs({ items, onUpdateItem, onRemoveItem, onAddItem, sear
         return 'To Watch';
     };
     setActiveTab(getBestTab());
-  }, [items, filterType, activeTab]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, filterType]);
   
   const getVisibleItems = (status: ContentStatus) => {
     return items.filter(item => item.status === status);

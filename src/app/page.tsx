@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { initialContent } from "@/lib/data";
-import type { ContentItem } from "@/lib/types";
+import type { ContentItem, ContentType } from "@/lib/types";
 import { Header } from "@/components/header";
 import { ContentTabs } from "@/components/content-tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -10,14 +10,14 @@ import { useToast } from "@/hooks/use-toast";
 export default function Home() {
   const [items, setItems] = useState<ContentItem[]>(initialContent);
   const { toast } = useToast();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterType, setFilterType] = useState<ContentType | 'all'>('all');
 
   const handleAddItem = (newItemData: Omit<ContentItem, "id">) => {
     const newItem: ContentItem = {
       id: Date.now().toString(),
       ...newItemData,
-      imageUrl:
-        newItemData.imageUrl ||
-        `https://picsum.photos/seed/${Date.now()}/500/750`,
+      imageUrl: newItemData.imageUrl || `https://picsum.photos/seed/${Date.now()}/500/750`,
       imageHint: newItemData.imageHint || "custom entry",
     };
     setItems((prev) => [newItem, ...prev]);
@@ -49,15 +49,23 @@ export default function Home() {
     }
   };
 
+  const filteredItems = items
+    .filter(item => filterType === 'all' || item.type === filterType)
+    .filter(item => item.title.toLowerCase().includes(searchTerm.toLowerCase()));
+
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header onAddItem={handleAddItem} />
       <main className="flex-1">
         <ContentTabs
-          items={items}
+          items={filteredItems}
           onUpdateItem={handleUpdateItem}
           onRemoveItem={handleRemoveItem}
           onAddItem={handleAddItem}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          filterType={filterType}
+          setFilterType={setFilterType}
         />
       </main>
     </div>

@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import {
-  PlusCircle,
-  FilePenLine
-} from "lucide-react";
+import { PlusCircle, FilePenLine, Camera, Repeat } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +20,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -40,15 +37,15 @@ import type { ContentItem, ContentType, ContentStatus } from "@/lib/types";
 import { contentTypes, contentStatuses } from "@/lib/types";
 import { ScrollArea } from "./ui/scroll-area";
 import { contentTypeIcons } from "./icons";
-import { cn } from "@/lib/utils";
 import { DropdownMenuItem } from "./ui/dropdown-menu";
+import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
 
 const formSchema = z
   .object({
     title: z.string().min(1, "Title is required"),
     type: z.enum(contentTypes),
     status: z.enum(contentStatuses),
-    imageUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal("")),
+    imageUrl: z.string().optional().or(z.literal("")),
     rating: z.coerce.number().min(0).max(10).optional(),
     currentSeason: z.coerce.number().optional(),
     totalEpisodes: z.coerce.number().optional(),
@@ -88,6 +85,12 @@ interface AddContentDialogProps {
 export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddContentDialogProps) {
   const [open, setOpen] = useState(false);
   const isEditMode = !!itemToEdit;
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<string | null>(itemToEdit?.imageUrl || null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { toast } = useToast();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -112,15 +115,64 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
 
   const contentType = form.watch("type");
 
+  useEffect(() => {
+    if (open && isCapturing) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error("Error accessing camera:", error);
+          setHasCameraPermission(false);
+          toast({
+            variant: "destructive",
+            title: "Camera Access Denied",
+            description: "Please enable camera permissions in your browser settings to use this app.",
+          });
+        }
+      };
+
+      getCameraPermission();
+    } else if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  }, [open, isCapturing, toast]);
+
   function onSubmit(data: FormValues) {
-    const saveData = isEditMode ? { ...itemToEdit, ...data } : data;
-    onSave(saveData as ContentItem);
+    const saveData: Omit<ContentItem, "id" | "imageHint"> & { id?: string } = { ...data, imageUrl: capturedImage || data.imageUrl };
+    const finalData = isEditMode ? { ...itemToEdit, ...saveData } : saveData;
+    onSave(finalData as ContentItem);
     setOpen(false);
     if (!isEditMode) {
       form.reset();
+      setCapturedImage(null);
     }
+    setIsCapturing(false);
   }
-  
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext("2d");
+      if (context) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/png");
+        setCapturedImage(dataUrl);
+        form.setValue("imageUrl", dataUrl);
+        setIsCapturing(false);
+      }
+    }
+  };
+
   const trigger = triggerButton === "newItem" ? (
       <Button>
         <PlusCircle className="mr-2 h-4 w-4" />
@@ -134,7 +186,12 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        if (!isOpen) {
+            setIsCapturing(false);
+        }
+    }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
@@ -308,28 +365,47 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="imageUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Image URL</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://example.com/image.jpg" {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Or upload an image from your device.
-                      </FormDescription>
-                       <FormControl>
-                        <Input type="file" accept="image/*" className="text-muted-foreground" onChange={(e) => {
-                            // This would handle file upload. For this demo, we use URL.
-                            console.log(e.target.files);
-                        }}/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <FormItem>
+                  <FormLabel>Image</FormLabel>
+                  <div className="space-y-2">
+                    {isCapturing ? (
+                       <div className="relative">
+                          <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                           {hasCameraPermission === false && (
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <Alert variant="destructive" className="w-auto">
+                                  <AlertTitle>Camera Access Required</AlertTitle>
+                                  <AlertDescription>
+                                    Please allow camera access to use this feature.
+                                  </AlertDescription>
+                                </Alert>
+                              </div>
+                            )}
+                       </div>
+                    ) : (
+                      capturedImage && (
+                        <img src={capturedImage} alt="Captured" className="w-full h-auto rounded-md" />
+                      )
+                    )}
+                    <div className="flex gap-2">
+                        {!isCapturing ? (
+                            <Button type="button" onClick={() => { setIsCapturing(true); setCapturedImage(null);}}>
+                                <Camera className="mr-2 h-4 w-4" /> {capturedImage ? 'Retake' : 'Open Camera'}
+                            </Button>
+                        ) : (
+                            <>
+                                <Button type="button" onClick={handleCapture} disabled={hasCameraPermission === false}>
+                                    <Camera className="mr-2 h-4 w-4" /> Capture
+                                </Button>
+                                <Button type="button" variant="outline" onClick={() => setIsCapturing(false)}>
+                                    Cancel
+                                </Button>
+                            </>
+                        )}
+                    </div>
+                  </div>
+                </FormItem>
+
             </div>
             </ScrollArea>
             <DialogFooter className="pt-6">
@@ -338,6 +414,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
             </DialogFooter>
           </form>
         </Form>
+        <canvas ref={canvasRef} className="hidden"></canvas>
       </DialogContent>
     </Dialog>
   );

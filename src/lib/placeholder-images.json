@@ -1,3 +1,46 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "Abstract purple and blue shapes",
+      "imageUrl": "https://images.unsplash.com/photo-1590562177087-ca6af9bb82ea?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxzY2ktZmklMjBtb3ZpZXxlbnwwfHx8fDE3NjE1NzQwNTd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "sci-fi movie"
+    },
+    {
+      "id": "2",
+      "description": "A quiet, misty forest",
+      "imageUrl": "https://images.unsplash.com/photo-1759782178017-009b802ed4db?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxmYW50YXN5JTIwc2VyaWVzfGVufDB8fHx8MTc2MTY1MDk2N3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "fantasy series"
+    },
+    {
+      "id": "3",
+      "description": "Neon-lit city street at night",
+      "imageUrl": "https://picsum.photos/seed/anime1/500/750",
+      "imageHint": "cyberpunk anime"
+    },
+    {
+      "id": "4",
+      "description": "Close up of an old book's pages",
+      "imageUrl": "https://images.unsplash.com/photo-1639634252346-0a27c7d168dc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxoaXN0b3JpY2FsJTIwbWFuZ2F8ZW58MHx8fHwxNzYxNjUwOTY3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "historical manga"
+    },
+    {
+      "id": "5",
+      "description": "A spaceship floating in cosmos",
+      "imageUrl": "https://images.unsplash.com/photo-1585187012199-269f89f2238f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxzcGFjZSUyMG9wZXJhfGVufDB8fHx8MTc2MTYxMzI5Mnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "space opera"
+    },
+    {
+      "id": "6",
+      "description": "A person with a sword overlooking a valley",
+      "imageUrl": "https://images.unsplash.com/photo-1634796255717-660f93d7ca50?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxhZHZlbnR1cmUlMjBhbmltZXxlbnwwfHx8fDE3NjE2NTA5Njd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "adventure anime"
+    },
+    {
+      "id": "7",
+      "description": "A detective looking at clues on a board",
+      "imageUrl": "https://images.unsplash.com/photo-1759743013816-3c258657b4e8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxteXN0ZXJ5JTIwc2VyaWVzfGVufDB8fHx8MTc2MTY1MDk2N3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "mystery series"
+    }
+  ]
 }

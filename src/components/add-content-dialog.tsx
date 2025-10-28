@@ -1,0 +1,344 @@
+"use client";
+
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  PlusCircle,
+  FilePenLine
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { ContentItem, ContentType, ContentStatus } from "@/lib/types";
+import { contentTypes, contentStatuses } from "@/lib/types";
+import { ScrollArea } from "./ui/scroll-area";
+import { contentTypeIcons } from "./icons";
+import { cn } from "@/lib/utils";
+import { DropdownMenuItem } from "./ui/dropdown-menu";
+
+const formSchema = z
+  .object({
+    title: z.string().min(1, "Title is required"),
+    type: z.enum(contentTypes),
+    status: z.enum(contentStatuses),
+    imageUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal("")),
+    rating: z.coerce.number().min(0).max(10).optional(),
+    currentSeason: z.coerce.number().optional(),
+    totalEpisodes: z.coerce.number().optional(),
+    watchedEpisodes: z.coerce.number().optional(),
+    totalChapters: z.coerce.number().optional(),
+    readChapters: z.coerce.number().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "series" || data.type === "anime") {
+      if (data.watchedEpisodes && data.totalEpisodes && data.watchedEpisodes > data.totalEpisodes) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Watched cannot exceed total episodes.",
+          path: ["watchedEpisodes"],
+        });
+      }
+    }
+    if (data.type === "manga") {
+      if (data.readChapters && data.totalChapters && data.readChapters > data.totalChapters) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Read cannot exceed total chapters.",
+          path: ["readChapters"],
+        });
+      }
+    }
+  });
+
+type FormValues = z.infer<typeof formSchema>;
+
+interface AddContentDialogProps {
+  onSave: (data: Omit<ContentItem, "id"> | ContentItem) => void;
+  itemToEdit?: ContentItem;
+  triggerButton: "newItem" | "edit";
+}
+
+export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddContentDialogProps) {
+  const [open, setOpen] = useState(false);
+  const isEditMode = !!itemToEdit;
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: isEditMode
+      ? {
+          ...itemToEdit,
+          rating: itemToEdit.rating ?? undefined,
+          currentSeason: itemToEdit.currentSeason ?? undefined,
+          totalEpisodes: itemToEdit.totalEpisodes ?? undefined,
+          watchedEpisodes: itemToEdit.watchedEpisodes ?? undefined,
+          totalChapters: itemToEdit.totalChapters ?? undefined,
+          readChapters: itemToEdit.readChapters ?? undefined,
+        }
+      : {
+          title: "",
+          type: "movie",
+          status: "To Watch",
+          imageUrl: "",
+          rating: undefined,
+        },
+  });
+
+  const contentType = form.watch("type");
+
+  function onSubmit(data: FormValues) {
+    const saveData = isEditMode ? { ...itemToEdit, ...data } : data;
+    onSave(saveData as ContentItem);
+    setOpen(false);
+    if (!isEditMode) {
+      form.reset();
+    }
+  }
+  
+  const trigger = triggerButton === "newItem" ? (
+      <Button>
+        <PlusCircle className="mr-2 h-4 w-4" />
+        Add New
+      </Button>
+  ) : (
+    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+        <FilePenLine className="mr-2 h-4 w-4" />
+        Edit
+    </DropdownMenuItem>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle className="font-headline">
+            {isEditMode ? "Edit Item" : "Add a New Item"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEditMode ? "Update the details for this item in your list." : "Add a new movie, series, anime, or manga to your list."}
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <ScrollArea className="h-[60vh] pr-6">
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Title</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., The Matrix" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                 <FormField
+                  control={form.control}
+                  name="type"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Type</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {contentTypes.map((type) => {
+                            const Icon = contentTypeIcons[type];
+                            return (
+                                <SelectItem key={type} value={type}>
+                                    <div className="flex items-center gap-2">
+                                        <Icon className="h-4 w-4"/>
+                                        <span className="capitalize">{type}</span>
+                                    </div>
+                                </SelectItem>
+                            )
+                          })}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Status</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a status" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {contentStatuses.map((status) => (
+                            <SelectItem key={status} value={status}>
+                              {status}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {(contentType === "series" || contentType === "anime") && (
+                 <div className="grid grid-cols-3 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="currentSeason"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Season</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="1" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="watchedEpisodes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Watched Eps</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="totalEpisodes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Eps</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="12" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                 </div>
+              )}
+
+              {contentType === "manga" && (
+                 <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="readChapters"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Read Chapters</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="totalChapters"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Chapters</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="100" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                 </div>
+              )}
+              
+               <FormField
+                  control={form.control}
+                  name="rating"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Your Rating (0-10)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.1" min="0" max="10" placeholder="8.5" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="imageUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Image URL</FormLabel>
+                      <FormControl>
+                        <Input placeholder="https://example.com/image.jpg" {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        Or upload an image from your device.
+                      </FormDescription>
+                       <FormControl>
+                        <Input type="file" accept="image/*" className="text-muted-foreground" onChange={(e) => {
+                            // This would handle file upload. For this demo, we use URL.
+                            console.log(e.target.files);
+                        }}/>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </div>
+            </ScrollArea>
+            <DialogFooter className="pt-6">
+              <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit">{isEditMode ? "Save Changes" : "Add Item"}</Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

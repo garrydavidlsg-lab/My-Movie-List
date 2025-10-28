@@ -1,3 +1,4 @@
+
 export type ContentType = "movie" | "series" | "anime" | "manga";
 
 export const contentTypes: ContentType[] = ["movie", "series", "anime", "manga"];
@@ -23,8 +24,8 @@ export interface ContentItem {
   title: string;
   type: ContentType;
   status: ContentStatus;
-  imageUrl: string;
-  imageHint: string;
+  imageUrl?: string;
+  imageHint?: string;
   rating?: number;
   // For Series/Anime
   totalEpisodes?: number;

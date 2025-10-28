@@ -72,14 +72,20 @@ export function ContentCard({ item, onUpdate, onRemove }: ContentCardProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <Image
-          src={item.imageUrl || `https://picsum.photos/seed/${item.id}/500/750`}
-          alt={`Cover for ${item.title}`}
-          width={500}
-          height={750}
-          className="aspect-[2/3] w-full object-cover"
-          data-ai-hint={item.imageHint}
-        />
+        {item.imageUrl ? (
+            <Image
+            src={item.imageUrl}
+            alt={`Cover for ${item.title}`}
+            width={500}
+            height={750}
+            className="aspect-[2/3] w-full object-cover"
+            data-ai-hint={item.imageHint}
+            />
+        ) : (
+            <div className="aspect-[2/3] w-full bg-muted flex items-center justify-center">
+                <Icon className="h-16 w-16 text-muted-foreground/30" />
+            </div>
+        )}
       </CardHeader>
       <CardContent className="flex-grow p-4">
         <div className="flex items-start justify-between gap-2">

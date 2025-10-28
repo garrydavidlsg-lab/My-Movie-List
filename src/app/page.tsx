@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -52,7 +53,6 @@ export default function Home() {
       id: newDocRef.id,
       userId: user.uid,
       ...newItemData,
-      imageUrl: newItemData.imageUrl || `https://picsum.photos/seed/${Date.now()}/500/750`,
       imageHint: newItemData.imageHint || "custom entry",
     };
 

@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { PlusCircle, FilePenLine, Camera, Upload, Trash2 } from "lucide-react";
+import { PlusCircle, FilePenLine, Camera, Upload, Trash2, SwitchCamera } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 import { Button } from "@/components/ui/button";
@@ -90,6 +90,8 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const [isCapturing, setIsCapturing] = useState(false);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(itemToEdit?.imageUrl || null);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [currentDeviceId, setCurrentDeviceId] = useState<string | undefined>(undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -106,6 +108,7 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
           watchedEpisodes: itemToEdit.watchedEpisodes ?? '',
           totalChapters: itemToEdit.totalChapters ?? '',
           readChapters: itemToEdit.readChapters ?? '',
+          imageUrl: itemToEdit.imageUrl ?? '',
         }
       : {
           title: "",
@@ -132,10 +135,38 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
   };
 
   useEffect(() => {
+    const getCameraDevices = async () => {
+        try {
+            await navigator.mediaDevices.getUserMedia({ video: true }); // Prompt for permission
+            const allDevices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = allDevices.filter(device => device.kind === 'videoinput');
+            setDevices(videoDevices);
+            if (videoDevices.length > 0 && !currentDeviceId) {
+                setCurrentDeviceId(videoDevices[0].deviceId);
+            }
+        } catch (error) {
+            console.error("Could not enumerate devices:", error);
+        }
+    };
+    getCameraDevices();
+  }, [currentDeviceId]);
+
+
+  useEffect(() => {
     if (open && isCapturing) {
       const getCameraPermission = async () => {
+        if (!currentDeviceId && devices.length > 0) {
+            setCurrentDeviceId(devices[0].deviceId);
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setHasCameraPermission(false);
+            return;
+        }
+
+        stopCameraStream(); // Stop any existing stream
+
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: currentDeviceId ? { exact: currentDeviceId } : undefined } });
           setHasCameraPermission(true);
 
           if (videoRef.current) {
@@ -159,10 +190,19 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
     return () => {
         stopCameraStream();
     }
-  }, [open, isCapturing, toast]);
+  }, [open, isCapturing, currentDeviceId, devices, toast]);
+
+  const handleSwitchCamera = () => {
+    if (devices.length > 1) {
+        const currentIndex = devices.findIndex(device => device.deviceId === currentDeviceId);
+        const nextIndex = (currentIndex + 1) % devices.length;
+        setCurrentDeviceId(devices[nextIndex].deviceId);
+    }
+  };
+
 
   function onSubmit(data: FormValues) {
-    const saveData = { ...data, imageUrl: imagePreviewUrl || data.imageUrl };
+    const saveData = { ...data, imageUrl: imagePreviewUrl || "" };
     const finalData = isEditMode ? { ...itemToEdit, ...saveData } : saveData;
     onSave(finalData as Omit<ContentItem, "id" | "userId">);
     setOpen(false);
@@ -441,6 +481,11 @@ export function AddContentDialog({ onSave, itemToEdit, triggerButton }: AddConte
                                     )}
                               </div>
                               <div className="flex gap-2 justify-end">
+                                {devices.length > 1 && (
+                                    <Button type="button" variant="outline" size="icon" onClick={handleSwitchCamera}>
+                                        <SwitchCamera className="h-4 w-4" />
+                                    </Button>
+                                )}
                                 <Button type="button" onClick={handleCapture} disabled={hasCameraPermission === false}>
                                     <Camera className="mr-2 h-4 w-4" /> Capture
                                 </Button>
